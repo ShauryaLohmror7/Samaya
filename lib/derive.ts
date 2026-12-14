@@ -69,11 +69,14 @@ function weeklyScore(subject: Subject): number | null {
   for (const track of tracks) {
     const customId = customCategoryId(track.key);
     const weight = customId ? customWeight : weights[track.key as Category];
+    // Each track keeps its fixed share; its own week count only sets how finely it's divided.
     const count = trackWeekCount(subject, track.key);
-    totalWeight += weight * count;
+    let trackAcc = 0;
     for (const w of subject.weeks.slice(0, count)) {
-      acc += statusValue[weekStatusForTrack(w, track.key)] * weight;
+      trackAcc += statusValue[weekStatusForTrack(w, track.key)];
     }
+    totalWeight += weight;
+    acc += (trackAcc / count) * weight;
   }
   return totalWeight > 0 ? acc / totalWeight : 0;
 }
