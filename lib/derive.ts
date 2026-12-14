@@ -1,5 +1,5 @@
 import { differenceInCalendarDays, format, subDays } from "date-fns";
-import { customCategoryId, subjectWeeklyTracks } from "./categories";
+import { customCategoryId, subjectWeeklyTracks, trackWeekCount } from "./categories";
 import type { Category, CustomSessionCategory, Subject, StudySession, Status, SessionCategory, WeekProgress } from "./types";
 
 /* Derived data helpers — pure functions over store state. */
@@ -16,11 +16,11 @@ export function trackProgress(
   subject: Subject,
   track: Category | CustomSessionCategory
 ): TrackProgress {
-  const total = subject.weeks.length;
+  const total = trackWeekCount(subject, track);
   let done = 0;
   let inProgress = 0;
   const customId = customCategoryId(track);
-  for (const w of subject.weeks) {
+  for (const w of subject.weeks.slice(0, total)) {
     const status = customId ? w.custom?.[customId] ?? "todo" : w[track as Category];
     if (status === "done") done++;
     else if (status === "in_progress") inProgress++;
@@ -64,19 +64,18 @@ function weeklyScore(subject: Subject): number | null {
   const tracks = subjectWeeklyTracks(subject);
   if (tracks.length === 0) return null;
   const customWeight = 0.2;
-  const totalWeight = tracks.reduce((total, track) => {
-    const customId = customCategoryId(track.key);
-    return total + (customId ? customWeight : weights[track.key as Category]);
-  }, 0);
   let acc = 0;
-  for (const w of subject.weeks) {
-    for (const track of tracks) {
-      const customId = customCategoryId(track.key);
-      const weight = customId ? customWeight : weights[track.key as Category];
+  let totalWeight = 0;
+  for (const track of tracks) {
+    const customId = customCategoryId(track.key);
+    const weight = customId ? customWeight : weights[track.key as Category];
+    const count = trackWeekCount(subject, track.key);
+    totalWeight += weight * count;
+    for (const w of subject.weeks.slice(0, count)) {
       acc += statusValue[weekStatusForTrack(w, track.key)] * weight;
     }
   }
-  return acc / (subject.weeks.length * totalWeight);
+  return totalWeight > 0 ? acc / totalWeight : 0;
 }
 
 /* ——— time ——— */

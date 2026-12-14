@@ -90,6 +90,7 @@ interface AuraState {
   setWeekStatus: (subjectId: string, week: number, category: Category | CustomSessionCategory, status: Status) => void;
   cycleWeekStatus: (subjectId: string, week: number, category: Category | CustomSessionCategory) => void;
   setWeekNote: (subjectId: string, week: number, note: string) => void;
+  setTrackWeeks: (subjectId: string, track: Category | CustomSessionCategory, weeks: number) => void;
   cycleMilestoneStatus: (subjectId: string, milestoneId: string) => void;
   addMilestone: (subjectId: string, label: string) => void;
   deleteMilestone: (subjectId: string, milestoneId: string) => void;
@@ -228,6 +229,13 @@ export const useAura = create<AuraState>()(
         set((s) => ({
           subjects: updateSubjectIn(s.subjects, id, (subj) => {
             const next = { ...subj, ...patch };
+            // Changing the overall week count shifts any per-track counts by the same amount.
+            if (patch.totalWeeks && patch.totalWeeks !== subj.totalWeeks && subj.trackWeeks && !patch.trackWeeks) {
+              const delta = patch.totalWeeks - subj.totalWeeks;
+              next.trackWeeks = Object.fromEntries(
+                Object.entries(subj.trackWeeks).map(([key, n]) => [key, Math.max(1, Math.min(30, n + delta))])
+              );
+            }
             // Resize the week grid if totalWeeks changed, preserving progress.
             if (patch.totalWeeks && patch.totalWeeks !== subj.weeks.length) {
               next.weeks = Array.from({ length: patch.totalWeeks }, (_, i) =>
@@ -273,6 +281,9 @@ export const useAura = create<AuraState>()(
               ...(customId
                 ? {
                     customAspects: (subj.customAspects ?? []).filter((aspect) => aspect.id !== customId),
+                    trackWeeks: Object.fromEntries(
+                      Object.entries(subj.trackWeeks ?? {}).filter(([key]) => key !== category)
+                    ),
                     weeks: subj.weeks.map((w) => {
                       const { [customId]: _removed, ...custom } = w.custom ?? {};
                       return { ...w, custom };
@@ -319,6 +330,33 @@ export const useAura = create<AuraState>()(
         const current = customId ? row?.custom?.[customId] ?? "todo" : row?.[category as Category] ?? "todo";
         get().setWeekStatus(subjectId, week, category, STATUS_CYCLE[current]);
       },
+
+      setTrackWeeks: (subjectId, track, count) =>
+        set((s) => ({
+          subjects: updateSubjectIn(s.subjects, subjectId, (subj) => {
+            const n = Math.max(1, Math.min(30, Math.round(count)));
+            const trackWeeks = { ...(subj.trackWeeks ?? {}), [track]: n };
+            if (n <= subj.weeks.length) return { ...subj, trackWeeks };
+            // Grow the grid so this track has room; other tracks keep their own counts.
+            for (const key of ["lecture", "homework", "tutorial", ...(subj.customAspects ?? []).map((a) => `custom:${a.id}`)]) {
+              if (key !== track && trackWeeks[key] == null) trackWeeks[key] = subj.totalWeeks;
+            }
+            return {
+              ...subj,
+              trackWeeks,
+              totalWeeks: n,
+              weeks: Array.from({ length: n }, (_, i) =>
+                subj.weeks[i] ?? {
+                  week: i + 1,
+                  lecture: "todo" as const,
+                  homework: "todo" as const,
+                  tutorial: "todo" as const,
+                  custom: Object.fromEntries((subj.customAspects ?? []).map((a) => [a.id, "todo" as const])),
+                }
+              ),
+            };
+          }),
+        })),
 
       setWeekNote: (subjectId, week, note) =>
         set((s) => ({

@@ -3,7 +3,7 @@
 import { motion } from "motion/react";
 import { useAura } from "@/lib/store";
 import { trackProgress } from "@/lib/derive";
-import { customCategoryId, subjectWeeklyTracks } from "@/lib/categories";
+import { customCategoryId, subjectWeeklyTracks, trackWeekCount } from "@/lib/categories";
 import { AURA_HUE_VAR, type Category, type CustomSessionCategory, type Status, type Subject } from "@/lib/types";
 
 const NEXT: Record<Status, string> = {
@@ -19,8 +19,13 @@ const NEXT: Record<Status, string> = {
 export function WeeklyGrid({ subject }: { subject: Subject }) {
   const cycleWeekStatus = useAura((s) => s.cycleWeekStatus);
   const deleteAspect = useAura((s) => s.deleteAspect);
+  const setTrackWeeks = useAura((s) => s.setTrackWeeks);
   const hue = AURA_HUE_VAR[subject.color];
   const tracks = subjectWeeklyTracks(subject);
+  const columns = subject.weeks.slice(
+    0,
+    Math.max(1, ...tracks.map((t) => trackWeekCount(subject, t.key as Category | CustomSessionCategory)))
+  );
 
   return (
     <div className="overflow-x-auto pb-2" role="grid" aria-label="Weekly review grid">
@@ -28,7 +33,7 @@ export function WeeklyGrid({ subject }: { subject: Subject }) {
         <thead>
           <tr>
             <th aria-label="Track" className="sticky left-0 z-10 pr-4" style={{ background: "transparent" }} />
-            {subject.weeks.map((w) => (
+            {columns.map((w) => (
               <th key={w.week} className="px-1 pb-1 text-center font-mono text-[0.6rem] font-normal" style={{ color: "var(--ink-faint)" }}>
                 {w.week}
               </th>
@@ -62,7 +67,8 @@ export function WeeklyGrid({ subject }: { subject: Subject }) {
                     </button>
                   </span>
                 </td>
-                {subject.weeks.map((w) => {
+                {columns.map((w) => {
+                  if (w.week > p.total) return <td key={w.week} className="px-1" aria-hidden />;
                   const status = trackCustomId ? w.custom?.[trackCustomId] ?? "todo" : w[track.key as Category];
                   return (
                     <td key={w.week} className="px-1 text-center">
@@ -96,7 +102,27 @@ export function WeeklyGrid({ subject }: { subject: Subject }) {
                   );
                 })}
                 <td className="whitespace-nowrap pl-3 text-right font-mono text-xs tabular" style={{ color: "var(--ink-soft)" }}>
-                  {p.done}/{p.total}
+                  <span className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setTrackWeeks(subject.id, track.key as Category | CustomSessionCategory, p.total - 1)}
+                      aria-label={`One ${track.label} week fewer`}
+                      className="h-5 w-5 rounded-full font-mono text-[0.65rem] opacity-60 transition hover:scale-110 hover:opacity-100"
+                      style={{ border: "1px solid var(--line-strong)" }}
+                    >
+                      −
+                    </button>
+                    <span>{p.done}/{p.total}</span>
+                    <button
+                      type="button"
+                      onClick={() => setTrackWeeks(subject.id, track.key as Category | CustomSessionCategory, p.total + 1)}
+                      aria-label={`One ${track.label} week more`}
+                      className="h-5 w-5 rounded-full font-mono text-[0.65rem] opacity-60 transition hover:scale-110 hover:opacity-100"
+                      style={{ border: "1px solid var(--line-strong)" }}
+                    >
+                      +
+                    </button>
+                  </span>
                 </td>
               </tr>
             );

@@ -70,3 +70,9 @@ export function sessionCategoryOptions(subject?: Subject): { value: SessionCateg
     })),
   ];
 }
+
+/** How many weeks a given track runs for — its own count, capped by the grid. */
+export function trackWeekCount(subject: Subject, track: Category | CustomSessionCategory): number {
+  const own = subject.trackWeeks?.[track];
+  return Math.max(1, Math.min(own ?? subject.totalWeeks, subject.weeks.length));
+}

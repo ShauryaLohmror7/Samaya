@@ -292,7 +292,7 @@ export function SubjectDetail({ id }: { id: string }) {
               <span className="flex items-center gap-4">
                 <span className="font-mono text-xs" style={{ color: "var(--ink-soft)" }}>
                   {subjectWeeklyTracks(subject)
-                    .map((t) => `${t.label[0]} ${trackProgress(subject, t.key).done}/${subject.totalWeeks}`)
+                    .map((t) => `${t.label[0]} ${trackProgress(subject, t.key).done}/${trackProgress(subject, t.key).total}`)
                     .join(" · ")}
                 </span>
                 <span className="flex items-center gap-1.5" aria-label="Number of weeks">

@@ -59,6 +59,8 @@ export interface Subject {
   weeks: WeekProgress[];
   hiddenAspects?: Category[];
   customAspects?: CustomAspect[];
+  /** Per-track week counts (keyed by track key); tracks without one use totalWeeks. */
+  trackWeeks?: Record<string, number>;
   pastPapers: PastPaper[];
   focusTopics: FocusTopic[];
   /** Project milestones replace lecture/homework/tutorial for kind === "project". */
